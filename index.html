@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f0e3">
+  <title>Bite's Bakery — Candy Dispenser</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="widget" aria-label="Bite's Bakery daily sweet dispenser">
+    <section class="machine-section" aria-label="Candy dispenser">
+      <div class="machine-stage" id="machineStage">
+        <div class="machine-aura" aria-hidden="true"></div>
+        <div class="glass-chamber" id="chamber" aria-label="Glass chamber filled with colourful sweets">
+          <span class="chamber-rim" aria-hidden="true"></span>
+          <span class="chamber-bottom-rim" aria-hidden="true"></span>
+        </div>
+
+        <canvas id="orbField" class="orb-field" aria-hidden="true"></canvas>
+        <div class="glass-topcoat" aria-hidden="true"></div>
+        <canvas id="dispenseField" class="dispense-field" aria-hidden="true"></canvas>
+        <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+          <button class="toast-close" id="toastClose" type="button" aria-label="Close notification">×</button>
+          <div class="toast-topline"><span class="toast-spark" id="toastSpark" aria-hidden="true">✧</span><span class="toast-rarity" id="toastRarity">COMMON</span></div>
+          <div class="toast-label" id="toastLabel">YOU’VE ACQUIRED</div>
+          <strong class="toast-title" id="toastTitle"></strong>
+          <p class="toast-quote" id="toastQuote"></p>
+          <a class="toast-attribution" id="toastAttribution" href="https://wuthering.th.gl/db/wavesline/wavesline_61" target="_blank" rel="noopener noreferrer">— Luuk Herssen</a>
+        </div>
+
+        <div class="neck-collar" aria-hidden="true"><span></span></div>
+        <div class="machine-housing" aria-hidden="true">
+          <div class="housing-topline"></div>
+          <div class="housing-side side-left"></div>
+          <div class="housing-side side-right"></div>
+          <div class="control-plaque">
+            <div class="dial-halo" aria-hidden="true"></div>
+            <button id="turnButton" class="turn-button" type="button" aria-label="Turn the dial to receive today's sweet">
+              <span class="dial-bezel"><span class="dial-face"><span class="dial-star">✧</span><span class="dial-pointer"></span></span></span>
+            </button>
+            <span class="visually-hidden" id="dialCaption">Ready to dispense</span>
+          </div>
+          <div class="lower-panel">
+            <span class="lower-ornament" aria-hidden="true">✦</span>
+            <span class="lower-line" aria-hidden="true"></span>
+            <span class="lower-ornament" aria-hidden="true">✦</span>
+          </div>
+          <div class="outlet" id="outlet" aria-hidden="true"><span class="outlet-inner"></span><span class="outlet-gate"></span></div>
+        </div>
+
+        <div class="collection-tray" id="collectionTray" aria-hidden="true">
+          <span class="tray-foot"></span>
+          <span class="tray-bowl"><span class="tray-lip"></span></span>
+          <span class="tray-front"></span>
+        </div>
+        <div class="machine-foot" aria-hidden="true"><span></span></div>
+        <div class="machine-shadow" aria-hidden="true"></div>
+      </div>
+
+      <header class="masthead">
+        <h1>No tricks, just treats. <span>:-)</span></h1>
+      </header>
+
+      <div class="availability" aria-live="polite">
+        <div class="availability-main">
+          <span class="availability-dot" id="availabilityDot"></span>
+          <span id="availabilityText">45 sweets are ready in the dispenser.</span>
+          <time id="countdown" hidden></time>
+        </div>
+        <small class="availability-lifetime">LIFETIME PULLS · <span id="lifetimeCount">000</span></small>
+        <button type="button" class="sound-toggle" id="soundToggle" aria-pressed="true" aria-label="Turn sound effects off" title="Sound effects on"><span id="soundGlyph" aria-hidden="true">♫</span><span class="visually-hidden" id="soundToggleLabel">Sound effects on</span></button>
+      </div>
+
+      <div class="summary-row">
+        <button type="button" id="journalToggle" class="journal-toggle" aria-expanded="false" aria-controls="journalPanel">
+          <span class="journal-label">BITE-SIZED COLLECTION</span>
+          <strong id="discoveryCount">0 / 18</strong>
+          <span class="journal-chevron" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="journal-panel" id="journalPanel" hidden aria-label="Bite-sized Collection">
+      <div class="journal-heading">
+        <div>
+          <h2>Bite-sized Collection</h2>
+        </div>
+      </div>
+      <div class="journal-progress-meta"><span>COLLECTION PROGRESS</span><strong id="journalPercent">0%</strong></div>
+      <div class="journal-progress-track" aria-hidden="true"><span id="journalProgressBar"></span></div>
+      <div class="journal-tools">
+        <label for="journalFilter">SHOW <select id="journalFilter" aria-label="Filter collection">
+          <option value="all">All sweets</option>
+          <option value="found">Discovered</option>
+          <option value="locked">Undiscovered</option>
+          <option value="common">Common</option>
+          <option value="uncommon">Uncommon</option>
+          <option value="rare">Rare</option>
+          <option value="epic">Epic</option>
+          <option value="secret">Secret</option>
+        </select></label>
+        <span class="best-find" id="journalBest">BEST FIND · NONE YET</span>
+      </div>
+      <div class="journal-page-meta"><span>COLLECTION</span><span id="journalPageLabel">PAGE 1 / 3</span></div>
+      <div class="journal-grid" id="journalGrid"></div>
+      <div class="journal-pagination"><button type="button" id="journalPrev" aria-label="Previous archive page" disabled>‹ PREVIOUS</button><span id="journalPageDots" aria-hidden="true"></span><button type="button" id="journalNext" aria-label="Next archive page">NEXT ›</button></div>
+      <p class="journal-note" id="journalNote">Your first discovery is waiting inside.</p>
+    </section>
+
+
+    <div class="secret-flare" id="secretFlare" aria-hidden="true"><span>✧</span><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
