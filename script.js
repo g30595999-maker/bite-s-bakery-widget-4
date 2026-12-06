@@ -6,7 +6,7 @@
   const RESTOCK_MS = 12 * HOUR;
   const PITY_LIMIT = 50;
   const rarityRank = { common:1, uncommon:2, rare:3, epic:4, secret:5 };
-  const STORAGE_KEY = 'bites-bakery-candy-dispenser-v15';
+  const STORAGE_KEY = 'bites-bakery-candy-dispenser-v17';
   const SOUND_KEY = 'bites-bakery-candy-dispenser-sound';
 
   const sources = {
@@ -78,6 +78,7 @@
   const flightCanvas = $('dispenseField');
   const flightCtx = flightCanvas.getContext('2d');
   const button = $('turnButton');
+  const tapGlassPrompt = $('tapGlassPrompt');
   const dialCaption = $('dialCaption');
   const availability = document.querySelector('.availability');
   const soundToggle = $('soundToggle');
@@ -111,10 +112,12 @@
   const toastAttribution = $('toastAttribution');
   const secretFlare = $('secretFlare');
 
-  const defaultState = () => ({ stockRemaining:STOCK_CAPACITY, restockAt:0, lifetimePulls:0, pity:0, discovered:[], previousCandyId:null, quoteQueue:[], bestRarity:null, lastNewCandyId:null, lastNewAt:0 });
+  const defaultState = () => ({ stockRemaining:STOCK_CAPACITY, restockAt:0, lifetimePulls:0, pity:0, discovered:[], previousCandyId:null, quoteQueue:[], bestRarity:null, lastNewCandyId:null, lastNewAt:0, chamberRevealed:false });
   function loadState() {
     try {
-      const storedV15 = localStorage.getItem(STORAGE_KEY);
+      const storedV17 = localStorage.getItem(STORAGE_KEY);
+      const storedV16 = localStorage.getItem('bites-bakery-candy-dispenser-v16');
+      const storedV15 = localStorage.getItem('bites-bakery-candy-dispenser-v15');
       const storedV14 = localStorage.getItem('bites-bakery-candy-dispenser-v14');
       const storedV13 = localStorage.getItem('bites-bakery-candy-dispenser-v13');
       const storedV12 = localStorage.getItem('bites-bakery-candy-dispenser-v12');
@@ -125,9 +128,9 @@
       const storedV7 = localStorage.getItem('bites-bakery-candy-dispenser-v7');
       const storedV6 = localStorage.getItem('bites-bakery-sweet-room-v6');
       const storedV5 = localStorage.getItem('bites-bakery-sweet-room-v5');
-      const raw = JSON.parse(storedV15 || storedV14 || storedV13 || storedV12 || storedV11 || storedV10 || storedV9 || storedV8 || storedV7 || storedV6 || storedV5 || 'null');
+      const raw = JSON.parse(storedV17 || storedV16 || storedV15 || storedV14 || storedV13 || storedV12 || storedV11 || storedV10 || storedV9 || storedV8 || storedV7 || storedV6 || storedV5 || 'null');
       if (!raw || typeof raw !== 'object') return defaultState();
-      const sourceCapacity = storedV15 || storedV14 || storedV13 || storedV12 || storedV11 || storedV10 || storedV9 || storedV8 ? 45 : 24;
+      const sourceCapacity = storedV17 || storedV16 || storedV15 || storedV14 || storedV13 || storedV12 || storedV11 || storedV10 || storedV9 || storedV8 ? 45 : 24;
       return {
         stockRemaining:Number.isFinite(raw.stockRemaining) ? Math.round(clamp(Math.floor(raw.stockRemaining),0,sourceCapacity)/sourceCapacity*STOCK_CAPACITY) : STOCK_CAPACITY,
         restockAt:Number.isFinite(raw.restockAt) ? Math.max(0,raw.restockAt) : 0,
@@ -138,14 +141,15 @@
         quoteQueue:Array.isArray(raw.quoteQueue) ? raw.quoteQueue.filter(i => Number.isInteger(i) && i >= 0 && i < quotes.length) : [],
         bestRarity:Object.prototype.hasOwnProperty.call({common:1,uncommon:1,rare:1,epic:1,secret:1}, raw.bestRarity) ? raw.bestRarity : null,
         lastNewCandyId:typeof raw.lastNewCandyId === 'string' && sweets.some(s => s.id === raw.lastNewCandyId) ? raw.lastNewCandyId : null,
-        lastNewAt:Number.isFinite(raw.lastNewAt) ? Math.max(0,raw.lastNewAt) : 0
+        lastNewAt:Number.isFinite(raw.lastNewAt) ? Math.max(0,raw.lastNewAt) : 0,
+        chamberRevealed:raw.chamberRevealed === true
       };
     } catch (_) { return defaultState(); }
   }
   let state = loadState();
-  // V15 carries forward V14/V13 stock and collection progress exactly; it does not refill or reset either.
+  // V17 carries forward previous stock and collection progress exactly; it adds a first-visit empty-chamber reveal.
   let migratedFromEarlierVersion=false;
-  try { migratedFromEarlierVersion=!localStorage.getItem(STORAGE_KEY) && !!(localStorage.getItem('bites-bakery-candy-dispenser-v14') || localStorage.getItem('bites-bakery-candy-dispenser-v13') || localStorage.getItem('bites-bakery-candy-dispenser-v12') || localStorage.getItem('bites-bakery-candy-dispenser-v11') || localStorage.getItem('bites-bakery-candy-dispenser-v10')); } catch (_) {}
+  try { migratedFromEarlierVersion=!localStorage.getItem(STORAGE_KEY) && !!(localStorage.getItem('bites-bakery-candy-dispenser-v16') || localStorage.getItem('bites-bakery-candy-dispenser-v15') || localStorage.getItem('bites-bakery-candy-dispenser-v14') || localStorage.getItem('bites-bakery-candy-dispenser-v13') || localStorage.getItem('bites-bakery-candy-dispenser-v12') || localStorage.getItem('bites-bakery-candy-dispenser-v11') || localStorage.getItem('bites-bakery-candy-dispenser-v10')); } catch (_) {}
   if (state.stockRemaining===0 && state.restockAt>0 && state.restockAt<=Date.now()) { state.stockRemaining=STOCK_CAPACITY; state.restockAt=0; }
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -244,6 +248,11 @@
   let trayCandy = null;
   let previousFrame = 0;
   let animationFrame = 0;
+  let motionActive = false;
+  let motionQuietFrames = 0;
+  let fillElapsed = 0;
+  let fillingChamber = false;
+  let availabilityTimer = 0;
   let toastTimer = 0;
   let busy = false;
   let destroyed = false;
@@ -309,15 +318,16 @@
       x:unscaleX(trayRect.left - stageRect.left) + unscaleX(trayRect.width) / 2,
       y:unscaleY(trayRect.top - stageRect.top) + 12
     };
-    if (!orbs.length) initialiseOrbs();
+    if (!orbs.length && state.chamberRevealed && state.stockRemaining > 0) initialiseOrbs();
     drawScene();
+    updateTapGlassPrompt();
   }
 
   function createOrb(sweet, x, y, radius) {
     return {
       candyId:sweet.id, color:sweet.color, accent:sweet.accent, light:sweet.light, pattern:sweet.pattern,
-      x, y, r:radius, vx:randomBetween(-.20,.20), vy:randomBetween(-.08,.08),
-      spin:randomBetween(0,Math.PI*2), spinSpeed:randomBetween(-.018,.018),
+      x, y, r:radius, vx:0, vy:0,
+      spin:randomBetween(0,Math.PI*2), spinSpeed:0,
       mass:radius*radius, seed:Math.random()*10
     };
   }
@@ -326,11 +336,11 @@
     return Math.hypot(x-bounds.cx,y-bounds.cy) <= bounds.innerRadius-radius;
   }
 
-  function initialiseOrbs() {
+  function initialiseOrbs(animateFill=false) {
     orbs = [];
     const population = [];
     for (let i=0; i<state.stockRemaining; i++) population.push(sweets[Math.floor(Math.random()*sweets.length)]);
-    // Hexagonal packing keeps 45 large round sweets evenly distributed inside the circular bowl.
+    // Hexagonal packing keeps the sweets evenly distributed inside the circular chamber.
     const candyRadius=clamp(bounds.innerRadius*.10,12.5,13.5);
     const spacing=candyRadius*2.06;
     const slots=[];
@@ -340,13 +350,38 @@
       if(Math.hypot(x,y)<=bounds.innerRadius-candyRadius-4) slots.push({x,y});
     }
     const chosen=shuffle(slots).slice(0,population.length);
+    // The reveal is a staggered, gentle appearance in the glass, not a frozen frame of falling candy.
     for(let i=0;i<population.length;i++) {
       const slot=chosen[i] || {x:randomBetween(-18,18),y:randomBetween(-18,18)};
       const radius=randomBetween(candyRadius-.35,candyRadius+.35);
-      const x=bounds.cx+slot.x;
-      const y=bounds.cy+slot.y;
-      orbs.push(createOrb(population[i],x,y,radius));
+      const orb=createOrb(population[i],bounds.cx+slot.x,bounds.cy+slot.y,radius);
+      if(animateFill) { orb.alpha=0; orb.spawnDelay=i*15; }
+      orbs.push(orb);
     }
+    if(animateFill && !reducedMotion && orbs.length) {
+      fillElapsed=0;
+      fillingChamber=true;
+      startAnimation();
+    } else {
+      for(const orb of orbs) orb.alpha=1;
+      fillingChamber=false;
+      drawScene();
+    }
+  }
+
+  function updateTapGlassPrompt() {
+    if(!tapGlassPrompt) return;
+    tapGlassPrompt.hidden=state.chamberRevealed || state.stockRemaining<=0;
+    tapGlassPrompt.setAttribute('aria-hidden',String(tapGlassPrompt.hidden));
+  }
+
+  function revealChamber() {
+    if(state.chamberRevealed || state.stockRemaining<=0) return;
+    state.chamberRevealed=true;
+    saveState();
+    updateTapGlassPrompt();
+    initialiseOrbs(true);
+    updateAvailability();
   }
 
   function keepOrbInside(orb) {
@@ -439,8 +474,11 @@
     const c=target;
     const r=orb.r;
     c.save();
+    const revealAlpha=orb.alpha == null ? 1 : orb.alpha;
+    c.globalAlpha*=revealAlpha;
     c.translate(orb.x,orb.y);
     c.rotate(orb.spin);
+    if(orb.alpha != null) c.scale(.82+.18*revealAlpha,.82+.18*revealAlpha);
 
     // Round, jewel-bright hard candy: translucent colour, a deep glassy edge and wet highlights.
     c.save();
@@ -603,27 +641,49 @@
     }
   }
 
+  function startAnimation() {
+    if (reducedMotion || destroyed || document.hidden || motionActive) return;
+    motionActive = true;
+    motionQuietFrames = 0;
+    previousFrame = 0;
+    animationFrame = window.requestAnimationFrame(tick);
+  }
+
   function tick(now) {
-    if (destroyed) return;
+    if (destroyed || !motionActive || document.hidden) return;
     const delta = previousFrame ? Math.min(34,now-previousFrame) : 16.666;
     previousFrame=now;
     const step=delta/16.666;
-    if (!reducedMotion) {
-      for (const orb of orbs) {
-        orb.vy += .155*step;
-        orb.vx *= Math.pow(.994,step);
-        orb.vy *= Math.pow(.994,step);
-        orb.x += orb.vx*step;
-        orb.y += orb.vy*step;
-        orb.spin += orb.spinSpeed*step;
-        orb.spinSpeed *= Math.pow(.95,step);
-        if (Math.hypot(orb.vx,orb.vy)<.035) { orb.vx=0; orb.vy=0; }
-        if (Math.abs(orb.spinSpeed)<.0015) orb.spinSpeed=0;
-        keepOrbInside(orb);
-      }
-      collideOrbs();
-      for (const orb of orbs) keepOrbInside(orb);
-      updateFlight(step);
+    if(fillingChamber) {
+      fillElapsed+=delta;
+      for(const orb of orbs) orb.alpha=clamp((fillElapsed-(orb.spawnDelay||0))/240,0,1);
+      if(orbs.every(orb=>orb.alpha>=1)) fillingChamber=false;
+    }
+    for (const orb of orbs) {
+      orb.vy += .155*step;
+      orb.vx *= Math.pow(.994,step);
+      orb.vy *= Math.pow(.994,step);
+      orb.x += orb.vx*step;
+      orb.y += orb.vy*step;
+      orb.spin += orb.spinSpeed*step;
+      orb.spinSpeed *= Math.pow(.95,step);
+      if (Math.hypot(orb.vx,orb.vy)<.035) { orb.vx=0; orb.vy=0; }
+      if (Math.abs(orb.spinSpeed)<.0015) orb.spinSpeed=0;
+      keepOrbInside(orb);
+    }
+    collideOrbs();
+    for (const orb of orbs) keepOrbInside(orb);
+    updateFlight(step);
+
+    // Stop the canvas loop once the candies have settled. A new dispense restarts it.
+    const settled = !flight && !fillingChamber && orbs.every(orb => Math.abs(orb.vx)<.085 && Math.abs(orb.vy)<.19 && Math.abs(orb.spinSpeed)<.0018);
+    motionQuietFrames = settled ? motionQuietFrames + 1 : 0;
+    if (motionQuietFrames >= 12) {
+      for (const orb of orbs) { orb.vx=0; orb.vy=0; orb.spinSpeed=0; }
+      motionActive = false;
+      animationFrame = 0;
+      drawScene();
+      return;
     }
     drawScene();
     animationFrame=window.requestAnimationFrame(tick);
@@ -727,6 +787,13 @@
     updateCounters();
   }
 
+  function scheduleAvailabilityRefresh() {
+    window.clearTimeout(availabilityTimer);
+    availabilityTimer = 0;
+    if (destroyed || document.hidden || busy || state.stockRemaining > 0) return;
+    availabilityTimer = window.setTimeout(updateAvailability, 1000);
+  }
+
   function updateAvailability() {
     if (busy) {
       availability.classList.add('cooldown');
@@ -734,6 +801,7 @@
       countdown.hidden=true;
       button.disabled=true;
       dialCaption.textContent='PREPARING YOUR SWEET';
+      scheduleAvailabilityRefresh();
       return;
     }
     if (state.stockRemaining<=0 && state.restockAt && Date.now()>=state.restockAt) {
@@ -741,17 +809,18 @@
       state.restockAt=0;
       orbs=[];
       saveState();
-      if (bounds.w) initialiseOrbs();
+      if (bounds.w && state.chamberRevealed) initialiseOrbs();
       drawScene();
       updateCounters();
     }
     const empty=state.stockRemaining<=0;
     availability.classList.toggle('cooldown',empty);
-    button.disabled=empty;
+    button.disabled=empty || !state.chamberRevealed;
+    updateTapGlassPrompt();
     if (!empty) {
       availabilityText.textContent=`${state.stockRemaining} ${state.stockRemaining===1?'sweet':'sweets'} ${state.stockRemaining===1?'is':'are'} ready in the dispenser.`;
       countdown.hidden=true;
-      dialCaption.textContent='Ready to dispense';
+      dialCaption.textContent=state.chamberRevealed?'Ready to dispense':'Tap the glass to begin';
     } else {
       const remaining=Math.max(0,state.restockAt-Date.now());
       availabilityText.textContent='The dispenser is empty. Fresh sweets in';
@@ -763,6 +832,7 @@
       countdown.dateTime=new Date(state.restockAt).toISOString();
       dialCaption.textContent='RESTOCKING';
     }
+    scheduleAvailabilityRefresh();
   }
 
   function showToast(sweet,quote,isNew) {
@@ -882,6 +952,8 @@
       flight=null;
       drawScene();
       finishDispense();
+    } else {
+      startAnimation();
     }
   }
 
@@ -912,6 +984,7 @@
 
   toastClose.addEventListener('click',()=>{ window.clearTimeout(toastTimer); toast.hidden=true; toast.classList.remove('toast-in'); });
   button.addEventListener('click',dispense);
+  tapGlassPrompt.addEventListener('click',revealChamber);
   journalToggle.addEventListener('click',toggleJournal);
   journalFilter.addEventListener('change',()=>{ journalPage=0; renderJournal(); });
   journalPrev.addEventListener('click',()=>{ if(journalPage>0){ playSfx('page'); journalPage-=1; renderJournal(); } });
@@ -925,13 +998,25 @@
     observer.observe(stage);
     observer.observe(chamber);
   } else window.addEventListener('resize',resizeCanvas);
-  if (!reducedMotion) animationFrame=window.requestAnimationFrame(tick);
-  else drawScene();
-  const countdownTimer=window.setInterval(updateAvailability,1000);
+  // The chamber starts empty; visitors reveal the stocked sweets by tapping the glass.
+  if(state.chamberRevealed && state.stockRemaining>0 && !orbs.length) initialiseOrbs();
+  updateTapGlassPrompt();
+  drawScene();
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden) {
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      animationFrame=0;
+      window.clearTimeout(availabilityTimer);
+      availabilityTimer=0;
+    } else {
+      if (motionActive && !reducedMotion) { previousFrame=0; animationFrame=window.requestAnimationFrame(tick); }
+      scheduleAvailabilityRefresh();
+    }
+  });
   window.addEventListener('pagehide',()=>{
     destroyed=true;
     window.cancelAnimationFrame(animationFrame);
-    window.clearInterval(countdownTimer);
+    window.clearTimeout(availabilityTimer);
     window.clearTimeout(toastTimer);
   },{once:true});
 })();

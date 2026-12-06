@@ -91,6 +91,21 @@ h1 span { color: #b58d59; font-size: .72em; white-space: nowrap; }
 .glass-topcoat { position:absolute; z-index:8; left:36px; top:22px; width:268px; height:254px; overflow:hidden; border-radius:47% 47% 30px 30px / 31% 31% 13% 13%; pointer-events:none; }
 .glass-topcoat span { position:absolute; left:21px; top:25px; width:7px; height:128px; border-radius:50%; background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.08)); filter:blur(1px); transform:rotate(8deg); }
 .glass-topcoat i { position:absolute; right:20px; top:62px; width:3px; height:78px; border-radius:50%; background:rgba(255,255,255,.46); transform:rotate(-7deg); }
+.tap-glass-prompt {
+  position:absolute; z-index:10; left:50%; top:119px; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  min-width:126px; padding:10px 15px 9px; border:1px solid rgba(173,139,83,.62);
+  border-radius:999px; background:rgba(255,250,237,.78); color:#80643a;
+  box-shadow:0 3px 12px rgba(69,57,38,.10),inset 0 1px 0 rgba(255,255,255,.88);
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:opacity .24s ease, transform .24s ease, background .18s ease;
+}
+.tap-glass-prompt:hover { background:rgba(255,252,243,.94); transform:translateX(-50%) scale(1.035); }
+.tap-glass-prompt:focus-visible { outline:2px solid #b8955d; outline-offset:4px; }
+.tap-glass-prompt[hidden] { display:none; }
+.tap-glass-title { font-size:9px; font-weight:700; letter-spacing:.22em; }
+.tap-glass-subtitle { font-size:6px; font-weight:600; letter-spacing:.12em; opacity:.78; white-space:nowrap; }
+
 .neck-collar {
   position: absolute; z-index: 5; top: 249px; left: 119px; width: 102px; height: 43px;
   border: 2px solid #a98754; border-top: 0; border-radius: 8px 8px 22px 22px;
